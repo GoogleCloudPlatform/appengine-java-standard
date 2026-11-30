@@ -17,15 +17,29 @@ updates:
   - package-ecosystem: "maven"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     cooldown:
       default-days: 7
+      exclude:
+        - "org.eclipse.jetty:*"
+        - "org.eclipse.jetty.*:*"
     labels:
       - "dependencies"
     groups:
+      jetty-patch:
+        patterns:
+          - "org.eclipse.jetty:*"
+          - "org.eclipse.jetty.*:*"
+        exclude-patterns:
+          - "org.eclipse.jetty.toolchain:*"
+        update-types:
+          - "patch"
       all-minor-patch:
         patterns:
           - "*"
+        exclude-patterns:
+          - "org.eclipse.jetty:*"
+          - "org.eclipse.jetty.*:*"
         update-types:
           - "minor"
           - "patch"
@@ -47,7 +61,7 @@ updates:
       - dependency-name: "com.google.appengine:*"
       - dependency-name: "com.google.appengine.*:*"
       - dependency-name: "com.google.cloud.sql:mysql-socket-factory"
-      # Jetty: allow patch updates only.
+      # Jetty: allow patch updates only; keep pinned toolchain artifacts ignored.
       - dependency-name: "org.eclipse.jetty:*"
         update-types:
           - "version-update:semver-major"
@@ -56,6 +70,7 @@ updates:
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
+      - dependency-name: "org.eclipse.jetty.toolchain:*"
       - dependency-name: "org.springframework.boot:spring-boot-starter-parent"
       - dependency-name: "org.springframework.boot:spring-boot-starter-web"
 
