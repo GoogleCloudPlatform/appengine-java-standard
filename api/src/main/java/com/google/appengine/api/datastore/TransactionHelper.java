@@ -31,8 +31,7 @@ public final class TransactionHelper {
   private TransactionHelper() {}
 
   /**
-   * Sets either the transaction or datastore_transaction field in a TaskQueueAddRequest depending
-   * on what kind of transaction is provided.
+   * Sets the transaction field in a {@link TaskQueueAddRequest} for a Datastore v3 transaction.
    */
   public static void setTransaction(Transaction txn, TaskQueueAddRequest.Builder request) {
     checkNotNull(txn);
@@ -41,10 +40,9 @@ public final class TransactionHelper {
     // Transaction is a public interface, so the implementation may not be ours. We can only tell
     // v3 from v1 by checking if the transaction is in the v1 register.
     if (InternalTransactionCloudDatastoreV1.isV1Transaction(txn)) {
-      request.setDatastoreTransaction(
-          InternalTransactionCloudDatastoreV1.get(txn).getTransactionBytes());
-    } else {
-      request.setTransaction(InternalTransactionV3.toProto2(txn));
+      throw new IllegalArgumentException(
+          "Cannot use Cloud Datastore v1 transactions with TaskQueue.");
     }
+    request.setTransaction(InternalTransactionV3.toProto2(txn));
   }
 }

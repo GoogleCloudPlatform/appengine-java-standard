@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 import com.google.appengine.api.datastore.FutureHelper.FakeFuture;
 import com.google.appengine.api.datastore.TransactionImpl.TransactionState;
 import com.google.appengine.api.datastore.TransactionStackImpl.TransactionDataMap;
+import com.google.appengine.api.taskqueue_bytes.TaskQueuePb.TaskQueueAddRequest;
 import com.google.appengine.tools.development.testing.LocalServiceTestHelper;
 import com.google.apphosting.api.ApiProxy;
 import com.google.apphosting.datastore_bytes.proto2api.DatastoreV3Pb;
@@ -872,6 +873,15 @@ public class TransactionImplTest {
   @Test
   public void testWrappedTransaction_WithDelete_Rollback() throws Exception {
     doTestWrappedTransaction(TransactionDataOp.ADD_DELETE, TransactionCloseStrategy.ROLLBACK);
+  }
+
+  @Test
+  public void testSetTaskQueueTransaction() {
+    TaskQueueAddRequest.Builder request = TaskQueueAddRequest.newBuilder();
+    TransactionHelper.setTransaction(txn, request);
+    assertThat(request.getTransaction().getApp()).isEqualTo(APP);
+    assertThat(request.getTransaction().getHandle()).isEqualTo(123L);
+    assertThat(request.hasDatastoreTransaction()).isFalse();
   }
 
   private TransactionState getState(Transaction txn) {

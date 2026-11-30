@@ -18,9 +18,11 @@ package com.google.appengine.api.datastore;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
+import static org.junit.Assert.assertThrows;
 
 import com.google.appengine.api.datastore.FutureHelper.FakeFuture;
 import com.google.appengine.api.datastore.TransactionStackImpl.TransactionDataMap;
+import com.google.appengine.api.taskqueue_bytes.TaskQueuePb.TaskQueueAddRequest;
 import com.google.common.collect.ImmutableList;
 import com.google.datastore.v1.AllocateIdsRequest;
 import com.google.datastore.v1.AllocateIdsResponse;
@@ -36,6 +38,7 @@ import com.google.datastore.v1.RunQueryResponse;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import java.util.concurrent.Future;
+import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
@@ -107,6 +110,19 @@ public class TransactionImplCloudDatastoreV1Test extends TransactionImplTest {
         true,
         InternalTransactionCloudDatastoreV1.create(
             newFailingClient(), newFailedBeginTransactionFuture(), false /* isReadOnly */));
+  }
+
+  @Override
+  @Test
+  public void testSetTaskQueueTransaction() {
+    TaskQueueAddRequest.Builder request = TaskQueueAddRequest.newBuilder();
+    var thrown =
+        assertThrows(
+            IllegalArgumentException.class, () -> TransactionHelper.setTransaction(txn, request));
+    assertThat(thrown).hasMessageThat().contains("Cloud Datastore v1 transactions");
+    assertThat(thrown).hasMessageThat().contains("TaskQueue");
+    assertThat(request.hasTransaction()).isFalse();
+    assertThat(request.hasDatastoreTransaction()).isFalse();
   }
 
   private static Future<BeginTransactionResponse> newFailedBeginTransactionFuture() {
