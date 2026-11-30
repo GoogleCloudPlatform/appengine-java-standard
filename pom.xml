@@ -837,7 +837,7 @@
      <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>versions-maven-plugin</artifactId>
-          <version>2.25.2</version>
+          <version>2.25.3</version>
          <configuration>
             <rulesUri>file:///${session.executionRootDirectory}/maven-version-rules.xml</rulesUri>
             <generateBackupPoms>false</generateBackupPoms>
@@ -958,7 +958,7 @@
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>license-maven-plugin</artifactId>
-          <version>2.9.0</version>
+          <version>2.10.0</version>
           <configuration>
             <excludedGroups>com.google.appengine</excludedGroups>
             <useMissingFile>true</useMissingFile>
@@ -1006,7 +1006,7 @@
         <!-- Call mvn versions:display-plugin-updates -->
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>versions-maven-plugin</artifactId>
-        <version>2.25.2</version>
+        <version>2.25.3</version>
       </plugin>
     </plugins>
   </reporting>
