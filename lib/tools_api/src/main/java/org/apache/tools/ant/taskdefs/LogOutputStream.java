@@ -21,13 +21,12 @@ import org.apache.tools.ant.Task;
 
 /**
  * Minimal stub referenced by {@code org.apache.jasper.JspC} so that Apache Ant is not required at
- * compile time or runtime.
+ * compile time or runtime. {@code JspC} only creates one when run as an Ant task, which never
+ * happens here.
  */
 public class LogOutputStream extends OutputStream {
   public LogOutputStream(Task task, int level) {}
 
   @Override
-  public void write(int b) {
-    System.out.write(b);
-  }
+  public void write(int b) {}
 }
