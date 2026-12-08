@@ -34,6 +34,7 @@ import com.google.common.collect.testing.testers.CollectionIteratorTester;
 import com.google.common.collect.testing.testers.CollectionRemoveAllTester;
 import com.google.common.collect.testing.testers.CollectionRemoveTester;
 import com.google.common.collect.testing.testers.CollectionRetainAllTester;
+import com.google.common.collect.testing.testers.CollectionToArrayTester;
 import com.google.common.collect.testing.testers.CollectionToStringTester;
 import com.google.common.collect.testing.testers.ListAddTester;
 import com.google.common.collect.testing.testers.ListCreationTester;
@@ -200,6 +201,18 @@ public class LazyListTest {
       methodsToSuppress.add(c.getMethod("testSpliteratorNullable"));
     } catch (ClassNotFoundException e) {
       // Expected in Java 7 environment as there is no CollectionSpliteratorTester.
+    }
+    for (String methodName :
+        new String[] {
+          "testToArray_noArgs_withNull",
+          "testToArray_emptyArray_withNull",
+          "testToArray_oversizedArray_withNull",
+        }) {
+      try {
+        methodsToSuppress.add(CollectionToArrayTester.class.getMethod(methodName));
+      } catch (NoSuchMethodException ignored) {
+        // Expected when testing against Guava versions without these methods.
+      }
     }
     return methodsToSuppress;
   }
