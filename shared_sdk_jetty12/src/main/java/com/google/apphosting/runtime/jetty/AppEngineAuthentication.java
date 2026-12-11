@@ -20,22 +20,29 @@ import com.google.appengine.api.users.User;
 import com.google.appengine.api.users.UserService;
 import com.google.appengine.api.users.UserServiceFactory;
 import com.google.apphosting.api.ApiProxy;
+import com.google.common.base.Supplier;
+import com.google.common.base.Suppliers;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.google.common.flogger.GoogleLogger;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import org.eclipse.jetty.ee8.nested.Authentication;
+import org.eclipse.jetty.ee8.security.ConstraintMapping;
 import org.eclipse.jetty.ee8.security.ConstraintSecurityHandler;
 import org.eclipse.jetty.ee8.security.ServerAuthException;
 import org.eclipse.jetty.ee8.security.UserAuthentication;
 import org.eclipse.jetty.ee8.security.authentication.DeferredAuthentication;
 import org.eclipse.jetty.ee8.security.authentication.LoginAuthenticator;
+import org.eclipse.jetty.http.pathmap.PathSpec;
 import org.eclipse.jetty.security.DefaultIdentityService;
 import org.eclipse.jetty.security.IdentityService;
 import org.eclipse.jetty.security.LoginService;
@@ -57,9 +64,24 @@ public class AppEngineAuthentication {
 
   /**
    * URLs that begin with this prefix are reserved for internal use by App Engine. We assume that
-   * any URL with this prefix may be part of an authentication flow (as in the Dev Appserver).
+   * any URL with this prefix may be part of an authentication flow (as in the Dev Appserver),
+   * unless a security constraint names a path under this prefix (see {@code isLoginOrErrorPage}).
    */
   private static final String AUTH_URL_PREFIX = "/_ah/";
+
+  /**
+   * {@code /_ah/} paths that always skip authentication, even when a security constraint names
+   * them: the login flow, and the requests that App Engine itself sends to an instance.
+   */
+  private static final ImmutableSet<String> ALWAYS_UNAUTHENTICATED_AH_PATHS =
+      ImmutableSet.of(
+          "/_ah/login",
+          "/_ah/logout",
+          "/_ah/start",
+          "/_ah/stop",
+          "/_ah/warmup",
+          "/_ah/background",
+          "/_ah/snapshot");
 
   private static final String AUTH_METHOD = "Google Login";
 
@@ -85,7 +107,7 @@ public class AppEngineAuthentication {
   public static void configureSecurityHandler(ConstraintSecurityHandler handler) {
 
     LoginService loginService = new AppEngineLoginService();
-    LoginAuthenticator authenticator = new AppEngineAuthenticator();
+    LoginAuthenticator authenticator = new AppEngineAuthenticator(handler);
     DefaultIdentityService identityService = new DefaultIdentityService();
 
     // Set allowed roles.
@@ -102,14 +124,63 @@ public class AppEngineAuthentication {
    */
   private static class AppEngineAuthenticator extends LoginAuthenticator {
 
+    private final ConstraintSecurityHandler securityHandler;
+
     /**
-     * Checks if the request could to the login page.
+     * Matchers for the security constraint path specs that name a path under {@code /_ah/}, from
+     * the app's {@code web.xml} or set by the runtime. Computed on first use, after the constraints
+     * are configured.
+     */
+    private final Supplier<ImmutableList<Predicate<String>>> ahConstraintMatchers =
+        Suppliers.memoize(this::findAhConstraintMatchers);
+
+    AppEngineAuthenticator(ConstraintSecurityHandler securityHandler) {
+      this.securityHandler = securityHandler;
+    }
+
+    /**
+     * Checks if the request could go to the login page, or is otherwise exempt from authentication.
+     *
+     * <p>A {@code /_ah/} path is exempt unless a security constraint names a path under {@code
+     * /_ah/} that matches it. A constraint on a broader pattern such as {@code /*} does not apply
+     * to {@code /_ah/} paths. The paths in {@code ALWAYS_UNAUTHENTICATED_AH_PATHS} are always
+     * exempt.
      *
      * @param uri The uri requested.
-     * @return True if the uri starts with "/_ah/", false otherwise.
+     * @return True if the uri is exempt from authentication, false otherwise.
      */
-    private static boolean isLoginOrErrorPage(String uri) {
-      return uri.startsWith(AUTH_URL_PREFIX);
+    private boolean isLoginOrErrorPage(String uri) {
+      if (!uri.startsWith(AUTH_URL_PREFIX)) {
+        return false;
+      }
+      if (ALWAYS_UNAUTHENTICATED_AH_PATHS.contains(uri)) {
+        return true;
+      }
+      for (Predicate<String> matcher : ahConstraintMatchers.get()) {
+        if (matcher.test(uri)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    private ImmutableList<Predicate<String>> findAhConstraintMatchers() {
+      ImmutableList.Builder<Predicate<String>> matchers = ImmutableList.builder();
+      for (ConstraintMapping mapping : securityHandler.getConstraintMappings()) {
+        String pathSpec = mapping.getPathSpec();
+        if (pathSpec != null && pathSpec.startsWith(AUTH_URL_PREFIX)) {
+          matchers.add(toMatcher(pathSpec));
+        }
+      }
+      return matchers.build();
+    }
+
+    private static Predicate<String> toMatcher(String pathSpec) {
+      try {
+        return PathSpec.from(pathSpec)::matches;
+      } catch (IllegalArgumentException e) {
+        return pathSpec::equals;
+      }
     }
 
     @Override
