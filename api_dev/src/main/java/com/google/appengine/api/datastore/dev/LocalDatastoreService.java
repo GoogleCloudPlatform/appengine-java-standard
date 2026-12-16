@@ -1140,24 +1140,24 @@ public abstract class LocalDatastoreService {
     // around in and infinite loop.
     List<TaskQueueAddRequest> addRequests = new ArrayList<>(request.getAddRequestCount());
     for (TaskQueueAddRequest addRequest : request.getAddRequestList()) {
-      addRequests.add(
-          addRequest.toBuilder().clearTransaction().clearDatastoreTransaction().build());
+      if (addRequest.hasDatastoreTransaction()) {
+        throw newError(
+            ErrorCode.BAD_REQUEST,
+            "Adding tasks with a Cloud Datastore v1 transaction ('datastore_transaction') is not"
+                + " supported.");
+      }
+      addRequests.add(addRequest.toBuilder().clearTransaction().build());
     }
 
-    Transaction transaction;
-    if (request.getAddRequestList().get(0).hasDatastoreTransaction()) {
-      ByteString datastoreTransaction =
-          request.getAddRequestList().get(0).getDatastoreTransaction();
-      try {
-        transaction = Transaction.parser().parseFrom(datastoreTransaction);
-      } catch (InvalidProtocolBufferException e) {
-        throw newError(ErrorCode.BAD_REQUEST, "Invalid transaction");
-      }
-    } else {
-      transaction = toProto1(request.getAddRequest(0).getTransaction());
+    if (!request.getAddRequest(0).hasTransaction()) {
+      throw newError(ErrorCode.BAD_REQUEST, "Missing transaction.");
     }
+    Transaction transaction = toProto1(request.getAddRequest(0).getTransaction());
 
     Profile profile = profiles.get(transaction.getApp());
+    if (profile == null) {
+      throw newError(ErrorCode.BAD_REQUEST, TRANSACTION_NOT_FOUND);
+    }
     LiveTxn liveTxn = profile.getTxn(transaction.getHandle());
     liveTxn.addActions(addRequests);
   }

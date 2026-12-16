@@ -484,6 +484,15 @@ public final class LocalTaskQueue extends AbstractLocalRpcService {
     if (bulkAddRequest.getAddRequestCount() == 0) {
       return bulkAddResponse.build();
     }
+    for (TaskQueueAddRequest addRequest : bulkAddRequest.getAddRequestList()) {
+      if (addRequest.hasDatastoreTransaction()) {
+        throw new ApiProxy.ApplicationException(
+            ErrorCode.INVALID_REQUEST_VALUE,
+            "Adding tasks with a Cloud Datastore v1 transaction ('datastore_transaction') is not"
+                + " supported. Use an App Engine Datastore transaction ('transaction') or add the"
+                + " task without a transaction.");
+      }
+    }
     TaskQueueBulkAddRequest.Builder bulkAddRequestBuilder = bulkAddRequest.toBuilder();
     DevQueue queue =
         getQueueByName(bulkAddRequestBuilder.getAddRequest(0).getQueueName().toStringUtf8());
@@ -516,8 +525,7 @@ public final class LocalTaskQueue extends AbstractLocalRpcService {
       return bulkAddResponse.build();
     }
 
-    if (bulkAddRequestBuilder.getAddRequest(0).hasTransaction()
-        || bulkAddRequestBuilder.getAddRequest(0).hasDatastoreTransaction()) {
+    if (bulkAddRequestBuilder.getAddRequest(0).hasTransaction()) {
       // This is a transactional request. The tasks will be handed to the datastore,
       // which will associate them with the txn.
       // When the txn is committed the tasks will be sent back over to

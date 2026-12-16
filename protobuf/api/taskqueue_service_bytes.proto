@@ -281,10 +281,10 @@ message TaskQueueAddRequest {
   // http://g3doc/apphosting/g3doc/wiki-carryover/datastore_queues.md.
   optional apphosting_datastore_v3.Transaction transaction = 10;
 
-  // Cloud Datastore transaction identifier (a serialized
-  // cloud_datastore.internal.Transaction). If set, AddActions will
-  // be called on the Cloud Datastore interop API instead of the datastore_v3
-  // API.
+  // Unsupported in production: TaskQueueService returns `INVALID_REQUEST` for
+  // requests that set `datastore_transaction` because the Cloud Datastore
+  // interop API has been removed. Use `transaction` (App Engine Datastore) or
+  // add the task without a transaction.
   optional bytes datastore_transaction = 21;
 
   // Name of the app_id - only works for admin console.

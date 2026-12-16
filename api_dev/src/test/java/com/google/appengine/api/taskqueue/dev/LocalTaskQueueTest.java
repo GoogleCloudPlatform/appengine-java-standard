@@ -245,6 +245,17 @@ public class LocalTaskQueueTest {
   }
 
   @Test
+  public void testBulkAddRejectsDatastoreTransaction() {
+    addRequest2.setDatastoreTransaction(ByteString.copyFromUtf8("v1_txn"));
+    ApiProxy.ApplicationException e =
+        assertThrows(
+            ApiProxy.ApplicationException.class,
+            () -> localService.bulkAdd(new Status(), bulkAddRequest.build()));
+    assertThat(e.getApplicationError()).isEqualTo(ErrorCode.INVALID_REQUEST_VALUE);
+    assertThat(localService.getQueueStateInfo().get(entry.getName()).getCountTasks()).isEqualTo(0);
+  }
+
+  @Test
   public void testBulkAddPullTasks() throws Exception {
     TaskQueueBulkAddResponse response =
         localService.bulkAdd(new Status(), bulkAddPullRequest.build());
