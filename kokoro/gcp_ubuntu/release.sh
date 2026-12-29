@@ -160,7 +160,11 @@ else
   grep -v "Using Usertoken auth" /tmp/mvn_log.txt
   if [[ ${MVN_EXIT_CODE} -ne 0 ]]; then exit ${MVN_EXIT_CODE}; fi
 
-  python3 - "${RELEASE_NUMBER}" <<'PY'
+  (
+    umask 077
+    manifest_path="$(mktemp "${TMPDIR:-/tmp}/oss-exit-gate-manifest.XXXXXX.json")"
+    trap 'rm -f "${manifest_path}"' EXIT INT TERM
+    MANIFEST_PATH="${manifest_path}" python3 - "${RELEASE_NUMBER}" <<'PY'
 import collections, json, os, subprocess, sys
 version = os.environ.get("RELEASE_NUMBER") or (sys.argv[1] if len(sys.argv) > 1 else "")
 if not version:
@@ -193,12 +197,14 @@ manifest = {
         for ns, pkgs in sorted(groups.items())
     ],
 }
-with open("/tmp/oss-exit-gate-manifest.json", "w", encoding="utf-8") as fh:
+with open(os.environ["MANIFEST_PATH"], "w", encoding="utf-8") as fh:
   json.dump(manifest, fh, indent=2)
   fh.write("\n")
 PY
-  gcloud storage cp /tmp/oss-exit-gate-manifest.json \
-      "gs://oss-exit-gate-prod-projects-bucket/appengine-java/mavencentral/manifests/manifest-${RELEASE_NUMBER}-$(date +%s).json"
+    gcloud storage cp --if-generation-match=0 "${manifest_path}" \
+        "gs://oss-exit-gate-prod-projects-bucket/appengine-java/mavencentral/manifests/manifest-${RELEASE_NUMBER}-$(date +%s).json"
+    rm -f "${manifest_path}"
+  )
 
   git remote set-url origin https://gae-java-bot:${GAE_JAVA_BOT_GITHUB_TOKEN}@github.com/GoogleCloudPlatform/appengine-java-standard
   echo "Doing git tag and push."
